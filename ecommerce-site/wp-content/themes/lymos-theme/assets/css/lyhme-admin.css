@@ -1,0 +1,467 @@
+.yourtheme-help {
+    max-width: 900px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 30px 40px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.05);
+    margin-top: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Header */
+.lyhme-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+}
+.lyhme-header h1 {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1e293b;
+    margin: 0;
+}
+
+/* Intro */
+.lyhme-help-intro p {
+    font-size: 15px;
+    color: #475569;
+    margin-bottom: 25px;
+}
+
+/* Info Sections */
+.info-section {
+    margin-bottom: 30px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f9fafb;
+    padding: 20px 25px;
+}
+.info-section h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #111827;
+}
+.info-section p {
+    color: #374151;
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+/* Link Button */
+.lyhme-btn-link {
+    display: inline-block;
+    font-size: 14px;
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+.lyhme-btn-link:hover {
+    color: #1d4ed8;
+    text-decoration: underline;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+    .yourtheme-help {
+        padding: 20px;
+    }
+}
+
+
+/* ------ Base layout ------ */
+.lyhme-lyhme-import-wrap { max-width:1200px; margin: 20px 0; padding: 30px 40px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; }
+.lyhme-title { font-size:22px; margin:0 0 6px; }
+.lyhme-desc { margin:0 0 18px; color:#6b7280; }
+
+/* controls */
+.lyhme-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:18px; }
+.lyhme-search { position:relative; flex:1 1 300px; max-width:420px; }
+.lyhme-search input[type="search"] { width:100%; padding:10px 38px 10px 12px; border-radius:6px; border:1px solid #d1d5db; outline:none; }
+.lyhme-search input:focus { box-shadow:0 0 0 3px rgba(59,130,246,0.12); border-color:#3b82f6; }
+#search-clear { position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; background:transparent; cursor:pointer; font-size:13px; color:#6b7280; }
+
+/* filters */
+.lyhme-filters { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-left:6px; }
+.lyhme-filter-btn { padding:8px 12px; border-radius:6px; border:1px solid #d1d5db; background:#fff; cursor:pointer; color:#374151; font-size:13px; }
+.lyhme-filter-btn.active { background:#0073aa; color:#fff; border-color:rgba(0,0,0,0.04); box-shadow:0 4px 10px rgba(2,6,23,0.08); }
+
+/* builder select */
+.lyhme-builder { margin-left:auto; display:flex; gap:8px; align-items:center; }
+.lyhme-builder select { padding:8px 10px; border-radius:6px; border:1px solid #d1d5db; width: 110px;}
+
+/* grid */
+.lyhme-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.lyhme-item { background:#fbfdff; border:1px solid #e6eef6; border-radius:8px; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease; }
+.lyhme-item:hover { transform:translateY(-6px); box-shadow:0 12px 30px rgba(2,6,23,0.08); }
+.lyhme-thumb { height:170px; overflow:hidden; background:#f3f4f6; display:flex; align-items:center; justify-content:center; }
+.lyhme-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.lyhme-body { padding:12px; display:flex; flex-direction:column; gap:8px; flex:1; }
+.lyhme-title { margin:0; font-size:16px; color:#0f172a; }
+.lyhme-meta { display:flex; gap:8px; align-items:center; }
+.chip { background:#eef2ff; color:#3730a3; font-size:12px; padding:4px 8px; border-radius:999px; }
+.chip.plain { background:#f3f4f6; color:#374151; }
+
+.lyhme-actions { margin-top:auto; display:flex; gap:8px; }
+.button { padding:8px 12px; border-radius:6px; border:1px solid #d1d5db; background:#fff; cursor:pointer; text-decoration:none; color:#111827; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+.button:hover { box-shadow:0 6px 18px rgba(2,6,23,0.06); }
+.button-primary { background:#0073aa; color:#fff; border-color:transparent; }
+
+/* modal */
+.lyhme-modal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,0.45); z-index:9999; }
+.lyhme-modal[aria-hidden="false"] { display:flex; }
+.lyhme-modal-panel { width:100%; max-width:560px; background:#fff; border-radius:10px; padding:20px; box-shadow:0 18px 40px rgba(2,6,23,0.2); }
+.lyhme-modal-panel h2 { margin:0 0 8px; }
+.lyhme-modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:14px; }
+
+/* responsive */
+@media (max-width: 991px) {
+    .lyhme-grid { grid-template-columns:repeat(2,1fr); }
+    .lyhme-builder { width:100%; order:3; margin-left:0; }
+}
+@media (max-width: 640px) {
+    .lyhme-grid { grid-template-columns:1fr; }
+    .lyhme-controls { flex-direction:column; align-items:flex-start; gap:10px; }
+    .lyhme-filters { order:2; }
+    .lyhme-search { order:1; width:100%; max-width:100%; }
+}
+
+
+/* === Container === */
+.lyhme-settings {
+    max-width: 800px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 30px 40px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.05);
+    margin-top: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* === Title === */
+.lyhme-title {
+    font-size: 26px;
+    margin-bottom: 30px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+/* === Setting Item === */
+.setting-item {
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+    border-radius: 10px;
+    padding: 20px 25px;
+    margin-bottom: 20px;
+}
+
+.setting-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.setting-text h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #111827;
+}
+.setting-text p {
+    font-size: 14px;
+    color: #4b5563;
+    line-height: 1.6;
+    margin: 0;
+    max-width: 600px;
+}
+
+/* === Toggle Switch === */
+.lyhme-switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 24px;
+    flex-shrink: 0;
+}
+.lyhme-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.lyhme-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #d1d5db;
+    transition: 0.3s;
+    border-radius: 24px;
+}
+.lyhme-slider:before {
+    content: "";
+    position: absolute;
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.3s;
+    border-radius: 50%;
+}
+.lyhme-switch input:checked + .lyhme-slider {
+    background-color: #22c55e;
+}
+.lyhme-switch input:checked + .lyhme-slider:before {
+    transform: translateX(22px);
+}
+
+/* === Save Button === */
+.lyhme-save-btn {
+    font-size: 15px;
+    padding: 8px 18px;
+    border-radius: 5px;
+    margin-top: 10px;
+}
+
+/* === Responsive === */
+@media (max-width: 600px) {
+    .setting-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+
+/* === Container === */
+.lyhme-system-info {
+    max-width: 900px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 30px 40px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.05);
+    margin-top: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* === Header === */
+.lyhme-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 25px;
+}
+.lyhme-header h1 {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1e293b;
+    margin: 0;
+}
+
+/* === Info Sections === */
+.info-section {
+    margin-bottom: 40px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f9fafb;
+    padding: 20px 25px;
+}
+.info-section h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 15px;
+    color: #111827;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 8px;
+}
+
+/* === Table === */
+.lyhme-system-info table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+.lyhme-system-info th,
+.lyhme-system-info td {
+    text-align: left;
+    padding: 10px 12px;
+    vertical-align: top;
+}
+.lyhme-system-info th {
+    width: 220px;
+    background: #f3f4f6;
+    color: #111827;
+    font-weight: 600;
+}
+.lyhme-system-info td {
+    color: #374151;
+}
+.lyhme-system-info tr:nth-child(even) td {
+    background: #fdfdfd;
+}
+.lyhme-system-info a {
+    color: #2563eb;
+    text-decoration: none;
+}
+.lyhme-system-info a:hover {
+    text-decoration: underline;
+}
+
+/* === Copy Button === */
+#copy-system-info {
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 5px;
+    transition: all 0.2s ease;
+}
+#copy-system-info.copied {
+    background-color: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+/* === Responsive === */
+@media (max-width: 600px) {
+    .lyhme-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    .lyhme-system-info th {
+        width: 150px;
+    }
+}
+
+
+
+/* --- Layout --- */
+.lyhme-upgrade-page {
+    max-width: 1000px;
+    margin: 20px 0;
+    background: #fff;
+    padding: 20px 40px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* --- Titles --- */
+.lyhme-title {
+    font-size: 28px;
+    margin-bottom: 5px;
+    color: #1e293b;
+}
+.lyhme-subtitle {
+    color: #555;
+    margin-bottom: 30px;
+}
+
+/* --- Cards --- */
+.lyhme-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 30px;
+    justify-content: space-between;
+}
+
+.lyhme-card {
+    flex: 1 1 45%;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fafafa;
+    padding: 25px;
+    position: relative;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+}
+.lyhme-card:hover {
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+
+.lyhme-card-basic {
+    background: #f9fafb;
+}
+.lyhme-card-pro {
+    border-color: #22c55e;
+    background: #f0fdf4;
+    margin-bottom: 10px;
+}
+
+/* --- Badge --- */
+.lyhme-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: #22c55e;
+    color: #fff;
+    padding: 5px 12px;
+    border-bottom-left-radius: 8px;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+/* --- Card Content --- */
+.lyhme-card-title {
+    font-size: 20px;
+    margin-bottom: 15px;
+    text-align: center;
+    color: #1e293b;
+}
+.lyhme-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #333;
+}
+.lyhme-features li {
+    padding: 4px 0;
+}
+
+/* --- Pricing Section --- */
+.lyhme-pricing {
+    margin-top: 30px;
+    text-align: center;
+}
+.lyhme-price {
+    font-size: 36px;
+    font-weight: 700;
+    color: #15803d;
+}
+.lyhme-price-desc {
+    color: #555;
+    font-size: 13px;
+    margin: 8px 0 15px;
+}
+
+/* --- Button --- */
+.lyhme-button {
+    background: #22c55e;
+    color: white;
+    text-decoration: none;
+    padding: 10px 24px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 15px;
+    transition: background 0.2s ease;
+}
+.lyhme-button:hover {
+    background: #16a34a;
+}
+
+/* --- Footer Note --- */
+.lyhme-note {
+    margin-top: 40px;
+    text-align: center;
+    color: #666;
+    font-size: 13px;
+}
+
+/* --- Responsive --- */
+@media (max-width: 768px) {
+    .lyhme-cards {
+        flex-direction: column;
+    }
+}

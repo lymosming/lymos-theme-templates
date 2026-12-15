@@ -34,10 +34,14 @@ if ( post_password_required() ) {
 
 	<div class="summary entry-summary">
 		<?php
+		// 把产品标题固定输出在右侧 summary 区块，避免默认 hook 产生重复位置。
+		remove_action( 'woocommerce_single_product_summary', 'woocommerce_template_single_title', 5 );
+		?>
+		<h1 class="product_title entry-title"><?php the_title(); ?></h1>
+		<?php
 		/**
 		 * Hook: woocommerce_single_product_summary.
 		 *
-		 * @hooked woocommerce_template_single_title - 5
 		 * @hooked woocommerce_template_single_rating - 10
 		 * @hooked woocommerce_template_single_price - 10
 		 * @hooked woocommerce_template_single_excerpt - 20

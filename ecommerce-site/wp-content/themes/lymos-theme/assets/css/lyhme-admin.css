@@ -1,5 +1,4 @@
 .yourtheme-help {
-    max-width: 900px;
     background: #fff;
     border-radius: 8px;
     padding: 30px 40px;
@@ -72,7 +71,7 @@
 
 
 /* ------ Base layout ------ */
-.lyhme-lyhme-import-wrap { max-width:1200px; margin: 20px 0; padding: 30px 40px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; }
+.lyhme-lyhme-import-wrap { margin: 20px 0; padding: 30px 40px; background:#fff; border:1px solid #e5e7eb; border-radius:8px; }
 .lyhme-title { font-size:22px; margin:0 0 6px; }
 .lyhme-desc { margin:0 0 18px; color:#6b7280; }
 
@@ -115,6 +114,24 @@
 .lyhme-modal-panel { width:100%; max-width:560px; background:#fff; border-radius:10px; padding:20px; box-shadow:0 18px 40px rgba(2,6,23,0.2); }
 .lyhme-modal-panel h2 { margin:0 0 8px; }
 .lyhme-modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:14px; }
+.lyhme-modal [hidden] { display:none !important; }
+.lyhme-spinner { display:inline-block; width:16px; height:16px; border:2px solid #cbd5e1; border-top-color:#2271b1; border-radius:50%; animation:lyhme-spin .7s linear infinite; vertical-align:middle; margin-right:6px; }
+.lyhme-confirm-spinner { border-color:rgba(255,255,255,.45); border-top-color:#fff; }
+.lyhme-dependency-list { margin:14px 0; }
+.lyhme-plugin-items { list-style:none; margin:0; padding:0; }
+.lyhme-plugin-items li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:6px; margin:0 0 8px; }
+.lyhme-plugin-items label { display:flex; align-items:center; gap:7px; }
+.lyhme-plugin-state { color:#64748b; font-size:12px; white-space:nowrap; }
+.lyhme-inline-message { padding:9px 12px; border-radius:6px; background:#fff8e5; color:#7a4b00; }
+.lyhme-inline-message.is-error { background:#fcf0f1; color:#8a2424; }
+.lyhme-import-progress { margin:18px 0 8px; }
+.lyhme-progress-track { height:12px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
+.lyhme-progress-fill { height:100%; width:0; background:#2271b1; border-radius:inherit; transition:width .25s ease; }
+.lyhme-progress-details { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.lyhme-import-progress p { margin:7px 0 0; color:#475569; font-size:13px; }
+#lyhme-progress-percent { margin-top:7px; color:#475569; font-size:13px; font-variant-numeric:tabular-nums; }
+.lyhme-result-warnings { max-height:180px; overflow:auto; padding-left:22px; color:#7a4b00; }
+@keyframes lyhme-spin { to { transform:rotate(360deg); } }
 
 /* responsive */
 @media (max-width: 991px) {
@@ -131,7 +148,6 @@
 
 /* === Container === */
 .lyhme-settings {
-    max-width: 800px;
     background: #fff;
     border-radius: 8px;
     padding: 30px 40px;
@@ -236,7 +252,6 @@
 
 /* === Container === */
 .lyhme-system-info {
-    max-width: 900px;
     background: #fff;
     border-radius: 8px;
     padding: 30px 40px;
@@ -336,7 +351,6 @@
 
 /* --- Layout --- */
 .lyhme-upgrade-page {
-    max-width: 1000px;
     margin: 20px 0;
     background: #fff;
     padding: 20px 40px;

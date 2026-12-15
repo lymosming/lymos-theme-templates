@@ -31,34 +31,118 @@ do_action( 'woocommerce_before_add_to_cart_form' ); ?>
 	<?php if ( empty( $available_variations ) && false !== $available_variations ) : ?>
 		<p class="stock out-of-stock"><?php echo esc_html( apply_filters( 'woocommerce_out_of_stock_message', __( 'This product is currently out of stock and unavailable.', 'woocommerce' ) ) ); ?></p>
 	<?php else : ?>
-		<table class="variations" cellspacing="0" role="presentation">
-			<tbody>
-				<?php foreach ( $attributes as $attribute_name => $options ) : ?>
-					<tr>
-						<th class="label"><label for="<?php echo esc_attr( sanitize_title( $attribute_name ) ); ?>"><?php echo wc_attribute_label( $attribute_name ); // WPCS: XSS ok. ?></label></th>
-						<td class="value">
-							<?php
-								wc_dropdown_variation_attribute_options(
-									array(
-										'options'   => $options,
-										'attribute' => $attribute_name,
-										'product'   => $product,
-									)
-								);
-								/**
-								 * Filters the reset variation button.
-								 *
-								 * @since 2.5.0
-								 *
-								 * @param string  $button The reset variation button HTML.
-								 */
-								echo end( $attribute_keys ) === $attribute_name ? wp_kses_post( apply_filters( 'woocommerce_reset_variations_link', '<a class="reset_variations" href="#" aria-label="' . esc_attr__( 'Clear options', 'woocommerce' ) . '">' . esc_html__( 'Clear', 'woocommerce' ) . '</a>' ) ) : '';
-							?>
-						</td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
+		<div class="variations los-variation-tabs" role="presentation">
+			<?php foreach ( $attributes as $attribute_name => $options ) : ?>
+				<?php
+				$attribute_id = sanitize_title( $attribute_name );
+				$field_name   = 'attribute_' . $attribute_id;
+				$selected     = isset( $_REQUEST[ $field_name ] ) ? wc_clean( wp_unslash( $_REQUEST[ $field_name ] ) ) : $product->get_variation_default_attribute( $attribute_name ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				?>
+				<div class="los-variation-row" data-attribute_name="<?php echo esc_attr( $field_name ); ?>">
+					<div class="label">
+						<label for="<?php echo esc_attr( $attribute_id ); ?>"><?php echo esc_html( wc_attribute_label( $attribute_name ) ); ?></label>
+					</div>
+					<div class="value">
+						<select
+							id="<?php echo esc_attr( $attribute_id ); ?>"
+							class="los-native-variation-select"
+							name="<?php echo esc_attr( $field_name ); ?>"
+							data-attribute_name="<?php echo esc_attr( $field_name ); ?>"
+							data-show_option_none="yes"
+						>
+							<option value=""><?php echo esc_html__( 'Choose an option', 'woocommerce' ); ?></option>
+							<?php if ( ! empty( $options ) ) : ?>
+								<?php
+								if ( $product && taxonomy_exists( $attribute_name ) ) {
+									$terms = wc_get_product_terms(
+										$product->get_id(),
+										$attribute_name,
+										array(
+											'fields' => 'all',
+										)
+									);
+
+									foreach ( $terms as $term ) {
+										if ( ! in_array( $term->slug, $options, true ) ) {
+											continue;
+										}
+
+										printf(
+											'<option value="%1$s" %2$s>%3$s</option>',
+											esc_attr( $term->slug ),
+											selected( sanitize_title( $selected ), $term->slug, false ),
+											esc_html( apply_filters( 'woocommerce_variation_option_name', $term->name, $term, $attribute_name, $product ) )
+										);
+									}
+								} else {
+									foreach ( $options as $option ) {
+										$selected_value = sanitize_title( $selected ) === $selected ? sanitize_title( $option ) : $option;
+
+										printf(
+											'<option value="%1$s" %2$s>%3$s</option>',
+											esc_attr( $option ),
+											selected( $selected, $selected_value, false ),
+											esc_html( apply_filters( 'woocommerce_variation_option_name', $option, null, $attribute_name, $product ) )
+										);
+									}
+								}
+								?>
+							<?php endif; ?>
+						</select>
+
+						<div class="los-variation-options" role="radiogroup" aria-label="<?php echo esc_attr( wc_attribute_label( $attribute_name ) ); ?>">
+							<?php if ( ! empty( $options ) ) : ?>
+								<?php
+								if ( $product && taxonomy_exists( $attribute_name ) ) {
+									$terms = wc_get_product_terms(
+										$product->get_id(),
+										$attribute_name,
+										array(
+											'fields' => 'all',
+										)
+									);
+
+									foreach ( $terms as $term ) {
+										if ( ! in_array( $term->slug, $options, true ) ) {
+											continue;
+										}
+
+										$is_active = sanitize_title( $selected ) === $term->slug;
+										?>
+										<button type="button" class="los-variation-option<?php echo $is_active ? ' active' : ''; ?>" data-value="<?php echo esc_attr( $term->slug ); ?>" role="radio" aria-checked="<?php echo $is_active ? 'true' : 'false'; ?>">
+											<?php echo esc_html( apply_filters( 'woocommerce_variation_option_name', $term->name, $term, $attribute_name, $product ) ); ?>
+										</button>
+										<?php
+									}
+								} else {
+									foreach ( $options as $option ) {
+										$option_key = sanitize_title( $selected ) === $selected ? sanitize_title( $option ) : $option;
+										$is_active  = $selected === $option_key;
+										?>
+										<button type="button" class="los-variation-option<?php echo $is_active ? ' active' : ''; ?>" data-value="<?php echo esc_attr( $option ); ?>" role="radio" aria-checked="<?php echo $is_active ? 'true' : 'false'; ?>">
+											<?php echo esc_html( apply_filters( 'woocommerce_variation_option_name', $option, null, $attribute_name, $product ) ); ?>
+										</button>
+										<?php
+									}
+								}
+								?>
+							<?php endif; ?>
+						</div>
+					</div>
+				</div>
+			<?php endforeach; ?>
+
+			<?php
+			/**
+			 * Filters the reset variation button.
+			 *
+			 * @since 2.5.0
+			 *
+			 * @param string $button The reset variation button HTML.
+			 */
+			echo wp_kses_post( apply_filters( 'woocommerce_reset_variations_link', '<a class="reset_variations" href="#" aria-label="' . esc_attr__( 'Clear options', 'woocommerce' ) . '">' . esc_html__( 'Clear', 'woocommerce' ) . '</a>' ) );
+			?>
+		</div>
 		<div class="reset_variations_alert screen-reader-text" role="alert" aria-live="polite" aria-relevant="all"></div>
 		<?php do_action( 'woocommerce_after_variations_table' ); ?>
 

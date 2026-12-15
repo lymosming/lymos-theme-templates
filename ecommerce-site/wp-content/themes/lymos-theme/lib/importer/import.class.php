@@ -36,6 +36,7 @@ if ( class_exists( 'WP_Importer' ) ) {
         public $authors    = array();
         public $posts      = array();
         public $terms      = array();
+        public $imported_menu_terms = array();
         public $categories = array();
         public $tags       = array();
         public $base_url   = '';
@@ -51,8 +52,13 @@ if ( class_exists( 'WP_Importer' ) ) {
         public $missing_menu_items   = array();
 
         public $fetch_attachments = false;
-        public $url_remap         = array();
-        public $featured_images   = array();
+        public $allow_insecure_ssl = false;
+        public $progress_callback = null;
+        protected $attachment_hosts = array();
+        public $url_remap            = array();
+        public $featured_images      = array();
+        public $featured_term_images = array();
+        public $errors               = array();
 
         /**
          * Registered callback function for the WordPress Importer
@@ -108,8 +114,11 @@ if ( class_exists( 'WP_Importer' ) ) {
 
             // update incorrect/missing information in the DB
             $this->backfill_parents();
+            $this->assign_imported_menus();
             $this->backfill_attachment_urls();
             $this->remap_featured_images();
+            $this->remap_featured_term_images();
+            $this->refresh_woocommerce_product_lookup_tables();
 
             $this->import_end();
         }
@@ -140,9 +149,18 @@ if ( class_exists( 'WP_Importer' ) ) {
             $this->get_authors_from_import( $import_data );
             $this->posts      = $import_data['posts'];
             $this->terms      = $import_data['terms'];
+            $this->imported_menu_terms = array_values(
+                array_filter(
+                    $this->terms,
+                    function ( $term ) {
+                        return isset( $term['term_taxonomy'] ) && 'nav_menu' === $term['term_taxonomy'];
+                    }
+                )
+            );
             $this->categories = $import_data['categories'];
             $this->tags       = $import_data['tags'];
             $this->base_url   = esc_url( $import_data['base_url'] );
+            $this->attachment_hosts = $this->get_attachment_hosts( $this->posts, $this->base_url );
 
             wp_defer_term_counting( true );
             wp_defer_comment_counting( true );
@@ -619,6 +637,9 @@ if ( class_exists( 'WP_Importer' ) ) {
                 $value = $this->maybe_unserialize( $meta['value'] );
 
                 add_term_meta( $term_id, wp_slash( $key ), wp_slash_strings_only( $value ) );
+                if ( 'thumbnail_id' === $key ) {
+                    $this->featured_term_images[ $term_id ] = (int) $value;
+                }
 
                 /**
                  * Fires after term meta is imported.
@@ -643,11 +664,23 @@ if ( class_exists( 'WP_Importer' ) ) {
          */
         public function process_posts() {
             $this->posts = apply_filters( 'wp_import_posts', $this->posts );
+            $total_posts = count( $this->posts );
+            $current_post = 0;
 
             foreach ( $this->posts as $post ) {
+                ++$current_post;
+                if ( is_callable( $this->progress_callback ) ) {
+                    call_user_func( $this->progress_callback, $current_post, $total_posts );
+                }
+
                 $post = apply_filters( 'wp_import_post_data_raw', $post );
 
                 if ( ! post_type_exists( $post['post_type'] ) ) {
+                    $this->errors[] = sprintf(
+                        __( 'Failed to import "%1$s": invalid post type %2$s', 'lymos-theme' ),
+                        $post['post_title'],
+                        $post['post_type']
+                    );
                     printf(
                         __( 'Failed to import &#8220;%1$s&#8221;: Invalid post type %2$s', 'lymos-theme' ),
                         esc_html( $post['post_title'] ),
@@ -694,7 +727,15 @@ if ( class_exists( 'WP_Importer' ) ) {
                     echo '<br />';
                     $comment_post_id = $post_exists;
                     $post_id         = $post_exists;
-                    $this->processed_posts[ intval( $post['post_id'] ) ] = intval( $post_exists );
+                    if ( 'attachment' === $post['post_type'] && ! file_exists( (string) get_attached_file( $post_exists ) ) ) {
+                        $this->processed_posts[ intval( $post['post_id'] ) ] = $this->get_placeholder_attachment_id();
+                        $this->errors[] = sprintf(
+                            __( 'Image "%1$s" is missing locally; using the WooCommerce placeholder.', 'lymos-theme' ),
+                            $post['post_title']
+                        );
+                    } else {
+                        $this->processed_posts[ intval( $post['post_id'] ) ] = intval( $post_exists );
+                    }
                 } else {
                     $post_parent = (int) $post['post_parent'];
                     if ( $post_parent ) {
@@ -766,6 +807,20 @@ if ( class_exists( 'WP_Importer' ) ) {
                     }
 
                     if ( is_wp_error( $post_id ) ) {
+                        if ( 'attachment' === $post['post_type'] ) {
+                            $this->processed_posts[ intval( $post['post_id'] ) ] = $this->get_placeholder_attachment_id();
+                            $this->errors[] = sprintf(
+                                __( 'Image "%1$s" could not be downloaded; using the WooCommerce placeholder. %2$s', 'lymos-theme' ),
+                                $post['post_title'],
+                                $post_id->get_error_message()
+                            );
+                        } else {
+                            $this->errors[] = sprintf(
+                                __( 'Failed to import "%1$s": %2$s', 'lymos-theme' ),
+                                $post['post_title'],
+                                $post_id->get_error_message()
+                            );
+                        }
                         printf(
                             __( 'Failed to import %1$s &#8220;%2$s&#8221;', 'lymos-theme' ),
                             $post_type_object->labels->singular_name,
@@ -908,7 +963,13 @@ if ( class_exists( 'WP_Importer' ) ) {
                                 $value = $this->maybe_unserialize( $meta['value'] );
                             }
 
-                            add_post_meta( $post_id, wp_slash( $key ), wp_slash_strings_only( $value ) );
+                            $meta_key   = wp_slash( $key );
+                            $meta_value = wp_slash_strings_only( $value );
+                            if ( in_array( $post['post_type'], array( 'product', 'product_variation' ), true ) ) {
+                                update_post_meta( $post_id, $meta_key, $meta_value );
+                            } else {
+                                add_post_meta( $post_id, $meta_key, $meta_value );
+                            }
 
                             do_action( 'import_post_meta', $post_id, $key, $value );
 
@@ -1017,6 +1078,81 @@ if ( class_exists( 'WP_Importer' ) ) {
         }
 
         /**
+         * Assign imported navigation menus to the theme's menu locations.
+         */
+        public function assign_imported_menus() {
+            $menus = array();
+
+            foreach ( $this->imported_menu_terms as $term ) {
+                if ( empty( $term['term_taxonomy'] ) || 'nav_menu' !== $term['term_taxonomy'] || empty( $term['slug'] ) ) {
+                    continue;
+                }
+
+                $menu = get_term_by( 'slug', $term['slug'], 'nav_menu' );
+                if ( $menu && ! is_wp_error( $menu ) ) {
+                    $menus[] = array(
+                        'id'   => (int) $menu->term_id,
+                        'slug' => sanitize_title( $term['slug'] ),
+                        'name' => isset( $term['term_name'] ) ? sanitize_title( $term['term_name'] ) : '',
+                    );
+                }
+            }
+
+            $registered_locations = get_registered_nav_menus();
+            $locations           = get_theme_mod( 'nav_menu_locations', array() );
+            if ( ! is_array( $locations ) ) {
+                $locations = array();
+            }
+
+            foreach ( array( 'primary', 'mobile', 'footer' ) as $location ) {
+                if ( isset( $registered_locations[ $location ] ) ) {
+                    unset( $locations[ $location ] );
+                }
+            }
+
+            if ( $menus ) {
+                $primary_menu = null;
+                $mobile_menu  = null;
+                $footer_menu  = null;
+
+                foreach ( $menus as $menu ) {
+                    $menu_name = $menu['slug'] . ' ' . $menu['name'];
+                    if ( ! $footer_menu && preg_match( '/(^|[-_ ])footer($|[-_ ])/', $menu_name ) ) {
+                        $footer_menu = $menu['id'];
+                    }
+                    if ( ! $mobile_menu && preg_match( '/(^|[-_ ])mobile($|[-_ ])/', $menu_name ) ) {
+                        $mobile_menu = $menu['id'];
+                    }
+                    if ( ! $primary_menu && preg_match( '/(^|[-_ ])(main|primary|header)($|[-_ ])/', $menu_name ) ) {
+                        $primary_menu = $menu['id'];
+                    }
+                }
+
+                if ( ! $primary_menu ) {
+                    $primary_menu = $menus[0]['id'];
+                }
+                if ( ! $footer_menu ) {
+                    $footer_menu = $primary_menu;
+                }
+                if ( ! $mobile_menu ) {
+                    $mobile_menu = $primary_menu;
+                }
+
+                if ( isset( $registered_locations['primary'] ) ) {
+                    $locations['primary'] = $primary_menu;
+                }
+                if ( isset( $registered_locations['mobile'] ) ) {
+                    $locations['mobile'] = $mobile_menu;
+                }
+                if ( isset( $registered_locations['footer'] ) ) {
+                    $locations['footer'] = $footer_menu;
+                }
+            }
+
+            set_theme_mod( 'nav_menu_locations', $locations );
+        }
+
+        /**
          * If fetching attachments is enabled then attempt to create a new attachment
          *
          * @param array $post Attachment post details from WXR
@@ -1076,6 +1212,13 @@ if ( class_exists( 'WP_Importer' ) ) {
          * @return array|WP_Error Local file location details on success, WP_Error otherwise
          */
         public function fetch_remote_file( $url, $post ) {
+            if ( ! $this->is_allowed_attachment_url( $url ) ) {
+                return new WP_Error(
+                    'import_file_host_not_allowed',
+                    __( 'The attachment host is not listed in this demo export.', 'lymos-theme' )
+                );
+            }
+
             // Extract the file name from the URL.
             $path      = parse_url( $url, PHP_URL_PATH );
             $file_name = '';
@@ -1092,33 +1235,66 @@ if ( class_exists( 'WP_Importer' ) ) {
                 return new WP_Error( 'import_no_file', __( 'Could not create temporary file.', 'lymos-theme' ) );
             }
 
-            // Fetch the remote URL and write it to the placeholder file.
-            $remote_response = wp_safe_remote_get(
-                $url,
-                array(
-                    'timeout'  => 300,
-                    'stream'   => true,
-                    'filename' => $tmp_file_name,
-                    'headers'  => array(
-                        'Accept-Encoding' => 'identity',
-                    ),
-                )
-            );
+            $requested_url = $url;
+            $redirect_count = 0;
+            do {
+                $is_https = 'https' === strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
 
-            if ( is_wp_error( $remote_response ) ) {
-                @unlink( $tmp_file_name );
-                return new WP_Error(
-                    'import_file_error',
-                    sprintf(
-                        /* translators: 1: The WordPress error message. 2: The WordPress error code. */
-                        __( 'Request failed due to an error: %1$s (%2$s)', 'lymos-theme' ),
-                        esc_html( $remote_response->get_error_message() ),
-                        esc_html( $remote_response->get_error_code() )
+                // Host allowlisting above keeps this opt-in exception scoped to demo media origins.
+                $remote_response = wp_remote_get(
+                    $url,
+                    array(
+                        'timeout'            => 300,
+                        'stream'             => true,
+                        'filename'           => $tmp_file_name,
+                        'redirection'        => 0,
+                        'reject_unsafe_urls' => false,
+                        'sslverify'          => ! ( $this->allow_insecure_ssl && $is_https ),
+                        'headers'            => array(
+                            'Accept-Encoding' => 'identity',
+                        ),
                     )
                 );
-            }
 
-            $remote_response_code = (int) wp_remote_retrieve_response_code( $remote_response );
+                if ( is_wp_error( $remote_response ) ) {
+                    @unlink( $tmp_file_name );
+                    return new WP_Error(
+                        'import_file_error',
+                        sprintf(
+                            /* translators: 1: The WordPress error message. 2: The WordPress error code. */
+                            __( 'Request failed due to an error: %1$s (%2$s)', 'lymos-theme' ),
+                            esc_html( $remote_response->get_error_message() ),
+                            esc_html( $remote_response->get_error_code() )
+                        )
+                    );
+                }
+
+                $remote_response_code = (int) wp_remote_retrieve_response_code( $remote_response );
+                if ( ! in_array( $remote_response_code, array( 301, 302, 303, 307, 308 ), true ) ) {
+                    break;
+                }
+
+                if ( $redirect_count >= 5 ) {
+                    @unlink( $tmp_file_name );
+                    return new WP_Error( 'import_file_error', __( 'Too many redirects while downloading the attachment.', 'lymos-theme' ) );
+                }
+
+                $location = wp_remote_retrieve_header( $remote_response, 'location' );
+                $redirect_url = $location ? WP_Http::make_absolute_url( $location, $url ) : false;
+                if ( ! is_string( $redirect_url ) || ! $this->is_allowed_attachment_url( $redirect_url ) ) {
+                    @unlink( $tmp_file_name );
+                    return new WP_Error( 'import_file_host_not_allowed', __( 'The attachment redirect host is not listed in this demo export.', 'lymos-theme' ) );
+                }
+
+                @unlink( $tmp_file_name );
+                $tmp_file_name = wp_tempnam( $file_name );
+                if ( ! $tmp_file_name ) {
+                    return new WP_Error( 'import_no_file', __( 'Could not create temporary file.', 'lymos-theme' ) );
+                }
+
+                $url = $redirect_url;
+                ++$redirect_count;
+            } while ( true );
 
             // Make sure the fetch was successful.
             if ( 200 !== $remote_response_code ) {
@@ -1220,6 +1396,7 @@ if ( class_exists( 'WP_Importer' ) ) {
             );
 
             // keep track of the old and new urls so we can substitute them later
+            $this->url_remap[ $requested_url ] = $upload['url'];
             $this->url_remap[ $url ]          = $upload['url'];
             $this->url_remap[ $post['guid'] ] = $upload['url']; // r13735, really needed?
             // keep track of the destination if the remote url is redirected somewhere else
@@ -1228,6 +1405,80 @@ if ( class_exists( 'WP_Importer' ) ) {
             }
 
             return $upload;
+        }
+
+        /**
+         * Collect the exact hosts used by attachment URLs in this WXR file.
+         *
+         * @param array  $posts    Parsed WXR posts.
+         * @param string $base_url WXR base site URL.
+         * @return array
+         */
+        protected function get_attachment_hosts( $posts, $base_url ) {
+            $hosts = array();
+            $base_host = $this->get_attachment_host_key( $base_url );
+            if ( $base_host ) {
+                $hosts[ $base_host ] = true;
+            }
+
+            foreach ( $posts as $post ) {
+                if ( empty( $post['post_type'] ) || 'attachment' !== $post['post_type'] ) {
+                    continue;
+                }
+
+                $url = ! empty( $post['attachment_url'] )
+                    ? $post['attachment_url']
+                    : ( isset( $post['guid'] ) ? $post['guid'] : '' );
+                if ( is_string( $url ) && 0 === strpos( $url, '/' ) && 0 !== strpos( $url, '//' ) ) {
+                    $url = rtrim( $base_url, '/' ) . $url;
+                }
+
+                $host = $this->get_attachment_host_key( $url );
+                if ( $host ) {
+                    $hosts[ $host ] = true;
+                }
+            }
+
+            return $hosts;
+        }
+
+        /**
+         * Get an HTTP(S) URL's normalized host and optional port.
+         *
+         * @param string $url URL to inspect.
+         * @return string|false
+         */
+        protected function get_attachment_host_key( $url ) {
+            if ( ! is_string( $url ) || '' === trim( $url ) ) {
+                return false;
+            }
+
+            $parts = wp_parse_url( $url );
+            if (
+                ! is_array( $parts )
+                || empty( $parts['host'] )
+                || empty( $parts['scheme'] )
+                || ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true )
+                || isset( $parts['user'] )
+                || isset( $parts['pass'] )
+            ) {
+                return false;
+            }
+
+            $host = strtolower( rtrim( $parts['host'], '.' ) );
+            return isset( $parts['port'] ) ? $host . ':' . (int) $parts['port'] : $host;
+        }
+
+        /**
+         * Check that an attachment URL belongs to a host declared by the demo.
+         *
+         * @param string $url URL to validate.
+         * @return bool
+         */
+        protected function is_allowed_attachment_url( $url ) {
+            $host = $this->get_attachment_host_key( $url );
+
+            return $host && isset( $this->attachment_hosts[ $host ] );
         }
 
         /**
@@ -1303,12 +1554,94 @@ if ( class_exists( 'WP_Importer' ) ) {
             // cycle through posts that have a featured image
             foreach ( $this->featured_images as $post_id => $value ) {
                 if ( isset( $this->processed_posts[ $value ] ) ) {
-                    $new_id = $this->processed_posts[ $value ];
-                    // only update if there's a difference
-                    if ( $new_id != $value ) {
+                    $new_id = (int) $this->processed_posts[ $value ];
+                    if ( $new_id && $new_id != $value ) {
                         update_post_meta( $post_id, '_thumbnail_id', $new_id );
+                    } elseif ( ! $new_id ) {
+                        delete_post_meta( $post_id, '_thumbnail_id', $value );
+                    }
+                } else {
+                    delete_post_meta( $post_id, '_thumbnail_id', $value );
+                }
+            }
+        }
+
+        /**
+         * Remap product category images after their attachments have been processed.
+         */
+        public function remap_featured_term_images() {
+            foreach ( $this->featured_term_images as $term_id => $value ) {
+                if ( isset( $this->processed_posts[ $value ] ) ) {
+                    $new_id = (int) $this->processed_posts[ $value ];
+                    if ( $new_id && $new_id !== $value ) {
+                        update_term_meta( $term_id, 'thumbnail_id', $new_id );
+                    } elseif ( ! $new_id ) {
+                        delete_term_meta( $term_id, 'thumbnail_id', $value );
+                    }
+                } else {
+                    delete_term_meta( $term_id, 'thumbnail_id', $value );
+                }
+            }
+        }
+
+        /**
+         * Get the configured WooCommerce placeholder attachment, if available.
+         */
+        protected function get_placeholder_attachment_id() {
+            $placeholder_id = absint( get_option( 'woocommerce_placeholder_image', 0 ) );
+            if ( $this->is_valid_placeholder_attachment( $placeholder_id ) ) {
+                return $placeholder_id;
+            }
+
+            $placeholders = get_posts(
+                array(
+                    'post_type'      => 'attachment',
+                    'post_status'    => 'inherit',
+                    'numberposts'    => 10,
+                    'fields'         => 'ids',
+                    'meta_key'       => '_wp_attached_file',
+                    'meta_value'     => 'woocommerce-placeholder.',
+                    'meta_compare'   => 'LIKE',
+                )
+            );
+
+            foreach ( $placeholders as $placeholder_id ) {
+                $placeholder_file = get_attached_file( $placeholder_id );
+                if ( $this->is_valid_placeholder_attachment( $placeholder_id ) && false !== strpos( basename( $placeholder_file ), 'woocommerce-placeholder.' ) ) {
+                    return (int) $placeholder_id;
+                }
+            }
+
+            return 0;
+        }
+
+        protected function is_valid_placeholder_attachment( $attachment_id ) {
+            $file = $attachment_id ? get_attached_file( $attachment_id ) : false;
+
+            return $file && 'attachment' === get_post_type( $attachment_id ) && file_exists( $file );
+        }
+
+        /**
+         * Rebuild WooCommerce lookup rows after importing product metadata directly.
+         */
+        public function refresh_woocommerce_product_lookup_tables() {
+            if ( ! class_exists( 'WC_Data_Store' ) ) {
+                return;
+            }
+
+            $data_store  = WC_Data_Store::load( 'product' );
+            $product_ids = array_unique( array_map( 'intval', array_values( $this->processed_posts ) ) );
+
+            if ( $data_store->has_callable( 'refresh_product_lookup_table' ) ) {
+                foreach ( array( 'product_variation', 'product' ) as $post_type ) {
+                    foreach ( $product_ids as $product_id ) {
+                        if ( $post_type === get_post_type( $product_id ) ) {
+                            $data_store->refresh_product_lookup_table( $product_id );
+                        }
                     }
                 }
+            } elseif ( function_exists( 'wc_update_product_lookup_tables' ) ) {
+                wc_update_product_lookup_tables();
             }
         }
 

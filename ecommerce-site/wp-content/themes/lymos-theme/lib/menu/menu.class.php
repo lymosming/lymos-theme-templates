@@ -17,6 +17,7 @@ class lymosMenu{
 		$locations = array(
 			'primary'  => __( 'Desktop Menu', 'lymostheme' ),
 			'mobile'   => __( 'Mobile Menu', 'lymostheme' ),
+			'footer'   => __( 'Footer Menu', 'lymostheme' ),
 		);
 		register_nav_menus( $locations );
 	}

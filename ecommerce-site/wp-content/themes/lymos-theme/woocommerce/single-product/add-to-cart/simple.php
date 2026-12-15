@@ -53,54 +53,5 @@ if ( $product->is_in_stock() ) : ?>
 	</form>
 
 	<?php do_action( 'woocommerce_after_add_to_cart_form' ); ?>
-	<script>
-	(function() {
-		if (window.losQtyButtonsBound) {
-			return;
-		}
-		window.losQtyButtonsBound = true;
-
-		function toFixedByStep(value, step) {
-			var stepText = String(step || 1);
-			var parts = stepText.split('.');
-			var precision = parts.length > 1 ? parts[1].length : 0;
-
-			return precision > 0 ? value.toFixed(precision) : String(Math.round(value));
-		}
-
-		document.addEventListener('click', function(event) {
-			var button = event.target.closest('.los-qty-btn');
-			if (!button) {
-				return;
-			}
-
-			var control = button.closest('[data-los-qty-control]');
-			var input = control ? control.querySelector('input.qty') : null;
-			if (!input) {
-				return;
-			}
-
-			var step = parseFloat(input.step);
-			var min = input.min !== '' ? parseFloat(input.min) : -Infinity;
-			var max = input.max !== '' ? parseFloat(input.max) : Infinity;
-			var current = parseFloat(input.value);
-
-			if (!isFinite(step) || step <= 0) {
-				step = 1;
-			}
-			if (!isFinite(current)) {
-				current = isFinite(min) ? min : 0;
-			}
-
-			var next = button.classList.contains('los-qty-btn-minus') ? current - step : current + step;
-			next = isFinite(min) ? Math.max(min, next) : next;
-			next = isFinite(max) ? Math.min(max, next) : next;
-
-			input.value = toFixedByStep(next, step);
-			input.dispatchEvent(new Event('input', { bubbles: true }));
-			input.dispatchEvent(new Event('change', { bubbles: true }));
-		});
-	})();
-	</script>
 
 <?php endif; ?>

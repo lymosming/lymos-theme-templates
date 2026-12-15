@@ -175,7 +175,7 @@ jQuery(function($){
 	$(document).on("click", ".los-qty-btn", function(e){
 		e.preventDefault();
 		var $button = $(this);
-		var $wrapper = $button.closest(".los-qty-wrap");
+		var $wrapper = $button.closest(".los-qty-wrap, .los-qty-control, .quantity");
 		var $input = $wrapper.find("input.qty");
 		if($input.length === 0 || $input.is(":disabled")){
 			return;
@@ -210,117 +210,185 @@ jQuery(function($){
 	});
 
 	/* woocommerce product start */
-	const $gallery = $("#wpi-gallery-box");
-	if($gallery.length){
-		$gallery.slick({});
-	}
+	var syncVariationButtons = function($form){
+		$form.find(".los-variation-row").each(function(){
+			var $row = $(this);
+			var $select = $row.find("select");
+			var currentValue = $select.val();
 
-	var device_width = $(window).width(),
-		is_vertical = true,
-		verticalSwiping = true,
-		slidesToShow = 4;
-	if(device_width <= 768){
-		is_vertical = false;
-		verticalSwiping = false;
-		slidesToShow = 4;
-	}
+			$row.find(".los-variation-option").each(function(){
+				var $optionButton = $(this);
+				var value = $optionButton.data("value");
+				var $nativeOption = $select.find("option").filter(function(){
+					return $(this).attr("value") === String(value);
+				});
+				var isDisabled = $nativeOption.length === 0 || $nativeOption.is(":disabled");
+				var isActive = String(currentValue) === String(value);
 
-	var $thumb = $("#wpi-image-thumb");
-	if($thumb.length){
-		$thumb.slick({
-	    	dots: false,
-	    	vertical: is_vertical,
-	    	verticalSwiping: verticalSwiping,
-	    	slidesToShow: slidesToShow,
-	    	infinite: false,
-	    });
-
-	    $thumb.on("click", ".slick-slide", function(){
-	    	var $this = $(this);
-	    	$thumb.find(".slick-slide").removeClass("active");
-	    	$this.addClass("active");
-	    	var index = $this.data("slick-index");
-	    	$gallery.slick("slickGoTo", index);
-
-	    	var $current_target = $gallery.find(".slick-current");
-	        var img_src = $current_target.find("img").attr("src");
-	        $("#wpi-max img").attr("src", img_src);
-	    });
-
-	    var $target_obj = $thumb.find(".wpi-image-item");
-	    if($target_obj.length > 0){
-	    	$($target_obj[0]).click();
-	    }
-	}
-
-	var onMoveAction = function(){
-		var $shade = $("#wpi-fd"),
-			$max = $("#wpi-max"),
-			$container = $("#wpi-image-gallery");
-		if(!$shade.length || !$max.length || !$container.length){
-			return;
-		}
-		var shade_width = $shade.width(),
-			shade_height = $shade.height(),
-			max_width = $max.width(),
-			max_height = $max.height(),
-			$img = $max.find("img"),
-			img_width = $img.width(),
-			img_height = $img.height(),
-			container_width = $container.width(),
-			container_height = $container.height();
-		var rate_x = max_width / shade_width,
-			rate_y = max_height / shade_height;
-
-		if(!img_width || !img_height){
-			return;
-		}
-
-		$container.hover(function() {
-        	$shade.addClass("active");
-        	$max.addClass("active");
-      	}, function() {
-        	$shade.removeClass("active");
-        	$max.removeClass("active");
-      	}).mousemove(function(e) {
-        	var x = e.pageX,
-          		y = e.pageY;
-
-        	$shade.offset({
-          		top: y - shade_height / 2,
-          		left: x - shade_width / 2
-        	});
-
-        	var cur = $shade.position(),
-          		_top = cur.top,
-          		_left = cur.left,
-          		hdiffer = container_height - shade_height,
-          		wdiffer = container_width - shade_width;
-
-        	if (_top < 0){
-        		_top = 0;
-        	} else if (_top > hdiffer){
-        		_top = hdiffer;
-        	}
-        	if (_left < 0){
-        		_left = 0;
-        	} else if (_left > wdiffer){
-        		_left = wdiffer;
-        	}
-
-        	$shade.css({
-			  	top: _top,
-			  	left: _left
+				$optionButton
+					.toggleClass("active", isActive)
+					.toggleClass("is-disabled", isDisabled)
+					.prop("disabled", isDisabled)
+					.attr("aria-checked", isActive ? "true" : "false");
 			});
-        	$img.css({
-          		top: - (rate_y * _top),
-          		left: - (rate_x * _left)
-        	});
-      });
+		});
 	};
-	if(device_width > 768){
-		onMoveAction();
-	}
+
+	$(document).on("click", ".los-variation-option", function(e){
+		e.preventDefault();
+		var $button = $(this);
+		if($button.prop("disabled")){
+			return;
+		}
+		var $row = $button.closest(".los-variation-row");
+		var $select = $row.find("select");
+		$select.val($button.data("value")).trigger("change");
+		syncVariationButtons($button.closest("form.variations_form"));
+	});
+
+	$(document).on("change", ".los-native-variation-select", function(){
+		syncVariationButtons($(this).closest("form.variations_form"));
+	});
+
+	$(document).on("woocommerce_update_variation_values reset_data", "form.variations_form", function(){
+		syncVariationButtons($(this));
+	});
+
+	$("form.variations_form").each(function(){
+		syncVariationButtons($(this));
+	});
+
+	var enhanceQtyControls = function(context){
+		$(context).find("form.cart .quantity").each(function(){
+			var $quantity = $(this);
+			var $input = $quantity.find("input.qty").first();
+			if(!$input.length || $quantity.closest(".los-qty-control").length || $quantity.hasClass("los-qty-enhanced")){
+				return;
+			}
+			$quantity.addClass("los-qty-enhanced");
+			$input.before('<button type="button" class="los-qty-btn los-qty-btn-minus" aria-label="Decrease quantity">-</button>');
+			$input.after('<button type="button" class="los-qty-btn los-qty-btn-plus" aria-label="Increase quantity">+</button>');
+		});
+	};
+	enhanceQtyControls(document);
+	$(document.body).on("found_variation wc_fragments_refreshed updated_wc_div", function(){
+		enhanceQtyControls(document);
+	});
+
+	var initProductGallery = function(){
+		$("[data-lymos-gallery]").each(function(){
+			var $galleryRoot = $(this);
+			var $slides = $galleryRoot.find("[data-lymos-gallery-slide]");
+			var $thumbs = $galleryRoot.find("[data-lymos-gallery-thumb]");
+			var $lightbox = $galleryRoot.find("[data-lymos-gallery-lightbox]");
+			var $lightboxImage = $galleryRoot.find("[data-lymos-gallery-lightbox-image]");
+			var currentIndex = 0;
+
+			if(!$slides.length){
+				return;
+			}
+
+			var getCurrentSlide = function(){
+				return $slides.eq(currentIndex);
+			};
+
+			var refreshLightboxSource = function(){
+				var $slide = getCurrentSlide();
+				var $image = $slide.find("img").first();
+				var imageSrc = $slide.data("large-src") || $image.attr("src");
+
+				$lightboxImage.attr({
+					src: imageSrc,
+					alt: $image.attr("alt") || ""
+				});
+			};
+
+			var goTo = function(index){
+				if(index < 0){
+					index = $slides.length - 1;
+				}
+				if(index >= $slides.length){
+					index = 0;
+				}
+
+				currentIndex = index;
+				$slides.removeClass("active").eq(currentIndex).addClass("active");
+				$thumbs.removeClass("active").attr("aria-current", "false").eq(currentIndex).addClass("active").attr("aria-current", "true");
+				refreshLightboxSource();
+			};
+
+			$galleryRoot.on("click", "[data-lymos-gallery-thumb]", function(){
+				goTo(parseInt($(this).data("index"), 10) || 0);
+			});
+
+			$galleryRoot.on("click", "[data-lymos-gallery-prev]", function(e){
+				e.preventDefault();
+				goTo(currentIndex - 1);
+			});
+
+			$galleryRoot.on("click", "[data-lymos-gallery-next]", function(e){
+				e.preventDefault();
+				goTo(currentIndex + 1);
+			});
+
+			$galleryRoot.on("click", "[data-lymos-gallery-lightbox-open]", function(){
+				$lightbox.addClass("active").attr("aria-hidden", "false");
+				$("body").addClass("wpi-lightbox-open");
+				refreshLightboxSource();
+			});
+
+			$galleryRoot.on("click", "[data-lymos-gallery-lightbox-close]", function(){
+				$lightbox.removeClass("active").attr("aria-hidden", "true");
+				$("body").removeClass("wpi-lightbox-open");
+			});
+
+			$lightbox.on("click", function(e){
+				if($(e.target).is($lightbox)){
+					$lightbox.removeClass("active").attr("aria-hidden", "true");
+					$("body").removeClass("wpi-lightbox-open");
+				}
+			});
+
+			$(document).on("keydown", function(e){
+				if(!$lightbox.hasClass("active")){
+					return;
+				}
+				if(e.key === "Escape"){
+					$lightbox.removeClass("active").attr("aria-hidden", "true");
+					$("body").removeClass("wpi-lightbox-open");
+				}
+				if(e.key === "ArrowLeft"){
+					goTo(currentIndex - 1);
+				}
+				if(e.key === "ArrowRight"){
+					goTo(currentIndex + 1);
+				}
+			});
+
+			goTo(0);
+		});
+	};
+	initProductGallery();
+
+	$(document).on("found_variation", "form.variations_form", function(e, variation){
+		if(!variation || !variation.image || !variation.image.src){
+			return;
+		}
+		var $galleryRoot = $("[data-lymos-gallery]").first();
+		var $firstSlide = $galleryRoot.find("[data-lymos-gallery-slide]").first();
+		var $firstThumb = $galleryRoot.find("[data-lymos-gallery-thumb]").first();
+
+		$firstSlide.data("large-src", variation.image.full_src || variation.image.src);
+		$firstSlide.find("img").attr({
+			src: variation.image.src,
+			alt: variation.image.alt || variation.image.title || ""
+		});
+		$firstThumb.find("img").attr({
+			src: variation.image.gallery_thumbnail_src || variation.image.thumb_src || variation.image.src,
+			alt: variation.image.alt || variation.image.title || ""
+		});
+		$firstThumb.trigger("click");
+	});
 	/* woocommerce product end */
 });
 

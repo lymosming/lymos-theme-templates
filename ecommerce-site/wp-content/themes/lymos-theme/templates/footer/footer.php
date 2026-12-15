@@ -20,6 +20,19 @@ $custom_footer = [];
 				}
 			?>
 		</div>
+		<?php if ( has_nav_menu( 'footer' ) ) : ?>
+			<nav class="footer-navigation" aria-label="<?php esc_attr_e( 'Footer menu', 'lymos-theme' ); ?>">
+				<?php
+				wp_nav_menu(
+					array(
+						'theme_location' => 'footer',
+						'container'      => false,
+						'menu_class'     => 'los-footer-menu',
+					)
+				);
+				?>
+			</nav>
+		<?php endif; ?>
 		<div class="los-copyright">
 			<?php echo wp_kses_post( $copy ); ?>
 		</div>
